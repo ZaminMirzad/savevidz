@@ -1,101 +1,208 @@
-import Image from "next/image";
+"use client";
+
+import { useState } from "react";
+import { Download, Link2, Clipboard, X } from "lucide-react";
 
 export default function Home() {
-  return (
-    <div className="grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20 font-[family-name:var(--font-geist-sans)]">
-      <main className="flex flex-col gap-8 row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="list-inside list-decimal text-sm text-center sm:text-left font-[family-name:var(--font-geist-mono)]">
-          <li className="mb-2">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] px-1 py-0.5 rounded font-semibold">
-              app/page.tsx
-            </code>
-            .
-          </li>
-          <li>Save and see your changes instantly.</li>
-        </ol>
+  const [url, setUrl] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [videoInfo, setVideoInfo] = useState<any>(null);
+  const [downloadUrl, setDownloadUrl] = useState<string>("");
+  const [downloadReady, setDownloadReady] = useState(false);
+  const [downloadData, setDownloadData] = useState<any>(null);
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:min-w-44"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+  const handleDownload = async () => {
+    if (!url.trim()) return;
+    setLoading(true);
+    setVideoInfo(null);
+    setDownloadUrl("");
+
+    try {
+      let platform = 'generic';
+      
+      if (url.includes('youtube.com') || url.includes('youtu.be')) {
+        platform = 'youtube';
+        const infoResponse = await fetch(`/api/test/youtube?url=${encodeURIComponent(url)}`);
+        if (!infoResponse.ok) {
+          console.error('Failed to fetch video info:', infoResponse.status);
+        } else {
+          const infoData = await infoResponse.json();
+          if (infoData.success) {
+            setVideoInfo(infoData.video);
+          }
+        }
+      } else if (url.includes('instagram.com')) {
+        platform = 'instagram';
+      } else if (url.includes('tiktok.com')) {
+        platform = 'tiktok';
+      }
+
+      // Call the download API
+      const downloadResponse = await fetch('/api/download', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ url, platform }),
+      });
+
+      if (!downloadResponse.ok) {
+        throw new Error(`HTTP error! status: ${downloadResponse.status}`);
+      }
+
+      const downloadData = await downloadResponse.json();
+      
+      if (downloadData.success) {
+        setDownloadData(downloadData);
+        setDownloadReady(true);
+      } else {
+        console.error('Download failed:', downloadData.error);
+      }
+    } catch (error) {
+      console.error('Download error:', error);
+      // Reset states on error
+      setVideoInfo(null);
+      setDownloadReady(false);
+      setDownloadData(null);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePaste = async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      setUrl(text);
+    } catch (err) {
+      console.error('Failed to read clipboard: ', err);
+    }
+  };
+
+  const handleClear = () => {
+    setUrl('');
+  };
+
+  return (
+    <div className="min-h-screen bg-white">
+      <main className="max-w-2xl mx-auto px-4 py-20">
+        {/* Header */}
+        <div className="text-center mb-12">
+          <h1 className="text-3xl font-light text-gray-900 mb-2">
+            SaveVid
+          </h1>
+          <p className="text-gray-600">
+            Instagram, YouTube, TikTok, Facebook
+          </p>
         </div>
+
+        {/* Main Input */}
+        <div className="space-y-4">
+          <div className="relative">
+            <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <input
+              type="url"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="https://..."
+              className="w-full pl-10 pr-24 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent"
+            />
+            <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+              {url ? (
+                <button
+                  onClick={handleClear}
+                  className="p-2 text-gray-400 hover:text-gray-600 transition-colors"
+                  title="Clear"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              ) : (
+                <button
+                  onClick={handlePaste}
+                  className="p-2 text-gray-400 hover:text-gray-600 transition-colors"
+                  title="Paste from clipboard"
+                >
+                  <Clipboard className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+          </div>
+          
+          <button
+            onClick={handleDownload}
+            disabled={!url.trim() || loading}
+            className="w-full flex items-center justify-center gap-2 bg-gray-900 text-white py-3 px-4 rounded-lg hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          >
+            {loading ? (
+              <>
+                <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                Processing...
+              </>
+            ) : (
+              <>
+                <Download className="h-4 w-4" />
+                Download
+              </>
+            )}
+          </button>
+        </div>
+
+        {/* Video Info Display */}
+        {videoInfo && (
+          <div className="mt-6 p-4 border border-gray-200 rounded-lg bg-gray-50">
+            <div className="flex items-start gap-4">
+              {videoInfo.thumbnail && (
+                <img 
+                  src={videoInfo.thumbnail} 
+                  alt={videoInfo.title}
+                  className="w-32 h-20 object-cover rounded"
+                />
+              )}
+              <div className="flex-1">
+                <h3 className="font-semibold text-gray-900 line-clamp-2">{videoInfo.title}</h3>
+                <p className="text-sm text-gray-600">{videoInfo.channel}</p>
+                <p className="text-xs text-gray-500 mt-1">
+                  Duration: {videoInfo.duration}
+                </p>
+              </div>
+            </div>
+            {downloadReady && downloadData && (
+              <div className="mt-4">
+                <a
+                  href={downloadData.downloadUrl}
+                  download={downloadData.filename}
+                  className="w-full block text-center bg-green-600 text-white py-2 px-4 rounded-lg hover:bg-green-700 transition-colors"
+                  onClick={() => {
+                    // Create download link and trigger
+                    const link = document.createElement('a');
+                    link.href = downloadData.downloadUrl;
+                    link.download = downloadData.filename;
+                    link.target = '_blank';
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                  }}
+                >
+                  Download {downloadData.filename} ({downloadData.size})
+                </a>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Instructions */}
+        <div className="mt-12 text-center">
+          <p className="text-sm text-gray-500">
+            Paste your video link above and click download
+          </p>
+        </div>
+
+        {/* Footer */}
+        <footer className="mt-20 text-center">
+          <p className="text-sm text-gray-400">
+            Built with ❤️ by Zamin Mirzad
+          </p>
+        </footer>
       </main>
-      <footer className="row-start-3 flex gap-6 flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
     </div>
   );
 }
